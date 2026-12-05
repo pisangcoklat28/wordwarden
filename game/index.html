@@ -1,1 +1,125 @@
-placeholder
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WORDWARDEN — Siege of the Dawn Gate</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --ink: #f3e9d2;
+    --ink-dim: #c9b894;
+    --gold: #ffc95e;
+    --ember: #ff7a2f;
+    --blood: #ff5d5d;
+    --panel: rgba(22, 13, 40, 0.92);
+    --panel-edge: #6d5320;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #14092b; }
+  body { font-family: Georgia, 'Times New Roman', serif; color: var(--ink); }
+  #app { position: fixed; inset: 0; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* --- the battlefield --- */
+  .scene { position: absolute; inset: 0; background: linear-gradient(#150a2e 0%, #2c1454 42%, #5a2560 68%, #8a3b4f 84%, #2a1730 84.2%, #1c0f24 100%); }
+  .stars { position: absolute; inset: 0; opacity: .8; }
+  .moon { position: absolute; top: 5%; right: 9%; width: 74px; height: 74px; border-radius: 50%;
+    background: radial-gradient(circle at 38% 35%, #fdf6dd, #e8d9a8 60%, #cbb87f); box-shadow: 0 0 44px 10px rgba(253, 240, 190, .35); }
+  .hills { position: absolute; left: 0; right: 0; bottom: 15%; width: 100%; height: 26%; }
+  .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 16%;
+    background: linear-gradient(#241233, #12081f); border-top: 3px solid #3d2358; }
+  .gate { position: absolute; left: 50%; bottom: 13%; transform: translateX(-50%); width: 300px; opacity: .95; }
+  .warden { position: absolute; left: 6%; bottom: 15%; width: 150px; text-align: center; }
+  .beast { position: absolute; right: 5%; bottom: 15%; width: 250px; text-align: center; transition: transform .18s ease; }
+  .beast.lunge { transform: translateX(-46px) scale(1.04); }
+  .beast.hurt { filter: brightness(2.1) saturate(.4); }
+  .beast .art { width: 100%; height: auto; display: block; }
+  .nameplate { margin-top: 2px; background: var(--panel); border: 1.5px solid var(--panel-edge); border-radius: 10px; padding: 6px 10px 8px; }
+  .nameplate .bname { font-size: 19px; letter-spacing: .06em; color: #ffd98a; }
+  .nameplate .trait { font-size: 12.5px; font-style: italic; color: #d8c9a3; margin-top: 1px; }
+  .bar { height: 13px; border-radius: 7px; background: #0d0618; border: 1px solid #57406e; overflow: hidden; margin-top: 6px; }
+  .bar > i { display: block; height: 100%; border-radius: 7px; transition: width .45s ease; }
+  .bar.hp > i { background: linear-gradient(90deg, #d63c2f, #ff7a4d); }
+  .bar.doom > i { background: linear-gradient(90deg, #ffb03a, #ff5d2f); }
+  .bar.doom.hot > i { background: linear-gradient(90deg, #ff5d2f, #ff2222); }
+  .bar-label { font-size: 11.5px; letter-spacing: .14em; color: #cdbd97; margin-top: 5px; text-transform: uppercase; }
+
+  /* --- HUD --- */
+  .hud { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 12px 18px; gap: 12px; }
+  .hud .box { background: var(--panel); border: 1.5px solid var(--panel-edge); border-radius: 10px; padding: 7px 14px; }
+  .hearts { font-size: 21px; letter-spacing: 3px; color: var(--blood); text-shadow: 0 0 9px rgba(255, 60, 60, .5); }
+  .hearts .spent { color: #4a3350; text-shadow: none; }
+  .hud .who { font-size: 11.5px; letter-spacing: .18em; color: #cdbd97; text-transform: uppercase; margin-top: 2px; }
+  .round-banner { text-align: center; }
+  .round-banner .round { font-size: 23px; letter-spacing: .12em; color: #ffd98a; }
+  .round-banner .score { font-size: 15px; color: #e8dcc0; margin-top: 1px; }
+  .relic-tray { font-size: 19px; min-width: 120px; text-align: right; }
+  .relic-tray .none { font-size: 12px; color: #a8935f; font-style: italic; }
+
+  /* --- the dock: message, cast bar, rack, buttons --- */
+  .dock { position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; width: min(880px, 96vw); text-align: center; }
+  .message { min-height: 25px; font-size: 16.5px; font-style: italic; color: #ffe9b8; text-shadow: 0 2px 8px #000; margin-bottom: 6px; }
+  .castbar { min-height: 52px; display: flex; justify-content: center; align-items: center; gap: 10px; }
+  .castword { font-size: 40px; letter-spacing: .22em; color: #fff3cf; text-shadow: 0 0 16px rgba(255, 180, 60, .75); font-weight: bold; }
+  .castword:empty::after { content: '· · ·'; color: rgba(255, 233, 184, .35); text-shadow: none; }
+  .preview { font-size: 15px; color: #ffb03a; min-width: 120px; text-align: left; }
+  .rack { display: flex; justify-content: center; gap: 7px; margin: 8px 0 10px; min-height: 78px; }
+  .tile { width: 62px; height: 74px; border-radius: 9px; position: relative; cursor: pointer; user-select: none;
+    background: linear-gradient(#f7ead0, #e3cf9f); color: #33240d; border: 2px solid #9a7c3f;
+    box-shadow: 0 4px 0 #6d5320, 0 7px 12px rgba(0,0,0,.45); transition: transform .1s ease, filter .1s ease; }
+  .tile:hover { transform: translateY(-4px); }
+  .tile .ch { font-size: 33px; font-weight: bold; line-height: 56px; }
+  .tile .val { position: absolute; right: 6px; bottom: 3px; font-size: 14px; font-weight: bold; color: #7a5c1e; }
+  .tile.ember { background: linear-gradient(#ffd9a3, #ffab52); border-color: #b3541e; box-shadow: 0 4px 0 #7e3410, 0 0 16px rgba(255, 122, 47, .65); }
+  .tile.wild { background: linear-gradient(#e6d7ff, #b79ced); border-color: #6a48b8; box-shadow: 0 4px 0 #4a2d85, 0 0 16px rgba(150, 110, 255, .6); }
+  .tile.used { transform: translateY(-13px); filter: brightness(.55) saturate(.6); }
+  .buttons { display: flex; justify-content: center; gap: 10px; }
+  button { font-family: inherit; cursor: pointer; border-radius: 9px; border: 2px solid var(--panel-edge);
+    background: #2c1a4d; color: var(--ink); font-size: 16px; padding: 9px 20px; letter-spacing: .05em; }
+  button:hover { background: #3b2566; }
+  button.primary { background: linear-gradient(#a3541c, #7e3410); border-color: #ffc95e; color: #fff3cf; font-weight: bold; }
+  button.primary:hover { background: linear-gradient(#bd6524, #93400f); }
+  .hints { margin-top: 8px; font-size: 12.5px; color: #b7a67f; }
+
+  /* --- effects --- */
+  .fireball { position: absolute; width: 30px; height: 30px; border-radius: 50%; pointer-events: none; z-index: 30;
+    background: radial-gradient(circle at 40% 40%, #fff6cf, #ffb03a 45%, #ff6a1f 75%, rgba(255, 90, 20, 0));
+    box-shadow: 0 0 26px 12px rgba(255, 140, 40, .55); }
+  .spark { position: absolute; width: 9px; height: 9px; border-radius: 50%; pointer-events: none; z-index: 30; }
+  .floater { position: absolute; font-size: 30px; font-weight: bold; pointer-events: none; z-index: 31;
+    color: #ffd98a; text-shadow: 0 2px 6px #000, 0 0 14px rgba(255, 150, 40, .8); }
+  .floater.crit { color: #ff9a3c; font-size: 38px; }
+  .floater.hurt { color: var(--blood); }
+  .flash { position: absolute; inset: 0; pointer-events: none; z-index: 25; background: radial-gradient(ellipse at center, transparent 45%, rgba(255, 30, 30, .5)); opacity: 0; }
+  .flash.on { opacity: 1; transition: opacity .1s; }
+
+  /* --- overlays --- */
+  .overlay { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
+    background: rgba(10, 5, 22, .55); }
+  .panel { background: var(--panel); border: 2px solid var(--panel-edge); border-radius: 16px; padding: 26px 34px;
+    max-width: 700px; width: min(700px, 94vw); text-align: center; box-shadow: 0 18px 60px rgba(0,0,0,.6); }
+  .panel h1 { margin: 0 0 2px; font-size: 46px; letter-spacing: .14em; color: #ffd98a; text-shadow: 0 0 22px rgba(255, 160, 50, .45); }
+  .panel h2 { margin: 0 0 8px; font-size: 30px; letter-spacing: .1em; color: #ffd98a; }
+  .panel .tag { font-style: italic; color: #d8c9a3; font-size: 16.5px; margin-bottom: 14px; }
+  .howto { text-align: left; font-size: 15px; line-height: 1.45; color: #eadfc2; background: rgba(0,0,0,.28);
+    border: 1px solid #57406e; border-radius: 10px; padding: 12px 18px; margin: 0 auto 16px; max-width: 600px; }
+  .howto b { color: #ffc95e; }
+  .howto p { margin: 5px 0; }
+  .stats { font-size: 17px; line-height: 1.6; color: #eadfc2; margin-bottom: 14px; }
+  .stats b { color: #ffc95e; }
+  .cards { display: flex; gap: 12px; justify-content: center; margin: 10px 0 6px; }
+  .card { width: 186px; background: linear-gradient(#31205a, #1d1138); border: 2px solid #6d5320; border-radius: 12px;
+    padding: 16px 12px 14px; cursor: pointer; transition: transform .12s ease, border-color .12s ease; }
+  .card:hover { transform: translateY(-5px); border-color: #ffc95e; }
+  .card .icon { font-size: 38px; }
+  .card .rname { font-size: 18px; color: #ffd98a; margin: 6px 0 5px; letter-spacing: .04em; }
+  .card .rtext { font-size: 13.5px; color: #d8c9a3; line-height: 1.4; }
+</style>
+</head>
+<body>
+<div id="app" aria-label="WORDWARDEN — Siege of the Dawn Gate: cast words from your letter tiles to hold the gate against the beasts"></div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
